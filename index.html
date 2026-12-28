@@ -229,7 +229,7 @@ details.ft-foot summary { cursor: pointer; color: var(--pk); font-weight: 700; }
         <h2 class="ft-h">Detalle de calibres por color</h2>
         <div class="ft-tw">
           <table class="ft-table" data-source="calibres_det" data-row-key="Calibre">
-            <thead><tr><th data-field="Calibre">Calibre</th><th class="n" data-field="Light">Light</th><th class="n" data-field="Dark">Dark</th><th class="n" data-field="DarkDark">Dark Dark</th><th class="n" data-field="Total">Total cajas</th></tr></thead>
+            <thead><tr><th data-field="Calibre">Calibre</th><th class="n" data-field="Light">Light</th><th class="n" data-field="Dark">Dark</th><th class="n" data-field="DarkDark">Dark Dark</th><th class="n" data-field="Total">Total kilos</th></tr></thead>
             <tbody data-draw="tb-calibres"></tbody>
           </table>
         </div>
@@ -636,8 +636,8 @@ dash.calc('calibres_det', {
     const colorDe = (c, esp) => esp !== 'CEREZAS' ? '' : /DD$/.test(c) ? 'DARK DARK' : /D$/.test(c) ? 'DARK' : 'LIGHT';
     const ordenColor = { 'LIGHT': 0, 'DARK': 1, 'DARK DARK': 2, '': 3 };
     const g = d3.rollups(rows, (v) => {
-      const c = (col) => d3.sum(v.filter((r) => colorDe(r.CalOrig, r.Especie) === col), (r) => r.Cantidad);
-      return { Light: c('LIGHT'), Dark: c('DARK'), DarkDark: c('DARK DARK'), Total: d3.sum(v, (r) => r.Cantidad), Orden: d3.min(v, (r) => r.Orden) };
+      const c = (col) => d3.sum(v.filter((r) => colorDe(r.CalOrig, r.Especie) === col), (r) => r.Kilos);
+      return { Light: c('LIGHT'), Dark: c('DARK'), DarkDark: c('DARK DARK'), Total: d3.sum(v, (r) => r.Kilos), Orden: d3.min(v, (r) => r.Orden) };
     }, (r) => r.Calibre);
     void ordenColor;
     return g.map(([Calibre, a]) => ({ Calibre, Light: a.Light, Dark: a.Dark, DarkDark: a.DarkDark, Total: a.Total, Orden: a.Orden }))
@@ -1572,8 +1572,6 @@ dash.draw('tb-lotes', (el) => {
 
 </script>
 <script>
-// Configuración del proyecto Firebase "informe-termino-variedad".
-// Estos datos no son secretos: la seguridad la dan las reglas de Firestore.
 window.FIREBASE_CONFIG = {
   apiKey: "AIzaSyDMKwG9GTemmv42WozFGjspCUod8lBfxvA",
   authDomain: "resumen-produccion-987a0.firebaseapp.com",
@@ -1582,7 +1580,6 @@ window.FIREBASE_CONFIG = {
   messagingSenderId: "931257006707",
   appId: "1:931257006707:web:e287098483c6bc2ba88806"
 };
-
 </script>
 <script type="module">
 // =====================================================================
