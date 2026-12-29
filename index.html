@@ -1687,13 +1687,14 @@ async function boot() {
   // Link por especie: ?especie=CEREZAS (opcional &temporada=25-26)
   try {
     const q = new URLSearchParams(location.search);
-    const e = (q.get('especie') || '').toUpperCase(), t = q.get('temporada');
-    if (e || t) {
+    const e0 = (q.get('especie') || '').toUpperCase(), t = q.get('temporada'), todas = e0 === 'TODAS';
+    const e = todas ? '' : e0;
+    if (e || t || todas) {
       const f = (window.__DATA && window.__DATA.fichas) || []; let temp = t || dash.params().temp;
       if (e && !f.some((r) => r.Temporada === temp && r.Especie === e)) {
         const ts = [...new Set(f.filter((r) => r.Especie === e).map((r) => r.Temporada))].sort(); if (ts.length) temp = ts[ts.length - 1];
       }
-      dash.setParams({ temp, esp: e || dash.params().esp, prod: '', var: '', lote: '', ptfecha: '' });
+      dash.setParams({ temp, esp: todas ? '' : (e || dash.params().esp), prod: '', var: '', lote: '', ptfecha: '' });
     }
   } catch (x) { console.warn(x); }
   if (estado) estado.textContent = msg || textoActualizacion();
