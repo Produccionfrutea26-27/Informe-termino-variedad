@@ -637,10 +637,10 @@ dash.calc('calibres_det', {
     const ordenColor = { 'LIGHT': 0, 'DARK': 1, 'DARK DARK': 2, '': 3 };
     const g = d3.rollups(rows, (v) => {
       const c = (col) => d3.sum(v.filter((r) => colorDe(r.CalOrig, r.Especie) === col), (r) => r.Kilos);
-      return { Light: c('LIGHT'), Dark: c('DARK'), DarkDark: c('DARK DARK'), Total: d3.sum(v, (r) => r.Kilos), Orden: d3.min(v, (r) => r.Orden) };
+      return { Light: c('LIGHT'), Dark: c('DARK'), DarkDark: c('DARK DARK'), Total: d3.sum(v, (r) => r.Kilos), Cajas: d3.sum(v, (r) => r.Cantidad), Orden: d3.min(v, (r) => r.Orden) };
     }, (r) => r.Calibre);
     void ordenColor;
-    return g.map(([Calibre, a]) => ({ Calibre, Light: a.Light, Dark: a.Dark, DarkDark: a.DarkDark, Total: a.Total, Orden: a.Orden }))
+    return g.map(([Calibre, a]) => ({ Calibre, Light: a.Light, Dark: a.Dark, DarkDark: a.DarkDark, Total: a.Total, Cajas: a.Cajas, Orden: a.Orden }))
       .sort((a, b) => a.Orden - b.Orden);
   }
 });
@@ -814,10 +814,15 @@ if (location.hash === '#tab-calidad') document.querySelectorAll('.ft-tab[data-ta
 dash.draw('sel-prod', (sel) => {
   const s = dash.data('fichas_t');
   const esp = dash.params().esp || '';
-  const prods = s.status === 'ok' ? [...new Set(s.data.map((r) => r.Productor))].sort() : [];
+  // Con una especie elegida, solo los productores que tienen esa especie
+  const prods = s.status === 'ok' ? [...new Set(s.data.filter((r) => !esp || r.Especie === esp).map((r) => r.Productor))].sort() : [];
   sel.replaceChildren(new Option('Todos los productores', ''), ...prods.map((p) => new Option(p, p)));
-  sel.value = dash.params().prod || '';
-  sel.onchange = () => dash.setParams({ prod: sel.value, var: '', esp: '', lote: '', ptfecha: '' });
+  sel.value = prods.includes(dash.params().prod) ? dash.params().prod : '';
+  sel.onchange = () => {
+    const v = sel.value;
+    const keepEsp = esp && (!v || s.data.some((r) => r.Productor === v && r.Especie === esp));
+    dash.setParams({ prod: v, var: '', esp: keepEsp ? esp : '', lote: '', ptfecha: '' });
+  };
 });
 dash.draw('sel-var', (sel) => {
   const s = dash.data('fichas_t'); const p = dash.params();
@@ -1050,16 +1055,28 @@ dash.draw('chart-lotes', (el) => {
 dash.draw('tb-calibres', (el) => {
   const s = dash.data('calibres_det'); el.replaceChildren();
   if (s.status !== 'ok') return;
-  const rows = s.data || [];
-  const cols = ['Light', 'Dark', 'DarkDark', 'Total'];
+  const tot = d3.sum(s.data || [], (r) => r.Total);
+  const rows = (s.data || []).map((r) => ({ ...r, Pct: tot ? r.Total / tot * 100 : 0 }));
+  // Solo las cerezas se separan por color (LIGHT / DARK / DARK DARK); las demás especies muestran kilos y %
+  const conColor = rows.some((r) => r.Light || r.Dark || r.DarkDark);
+  const card = el.closest('.ft-card');
+  if (card) {
+    const h = card.querySelector('.ft-h'); if (h) h.textContent = conColor ? 'Detalle de calibres por color' : 'Detalle de calibres';
+    const head = card.querySelector('thead tr');
+    if (head) {
+      const hd = conColor ? [['Calibre', ''], ['Light', 'n'], ['Dark', 'n'], ['Dark Dark', 'n'], ['Total kilos', 'n']] : [['Calibre', ''], ['Cajas', 'n'], ['Kilos', 'n'], ['%', 'n']];
+      head.replaceChildren(...hd.map(([t, c]) => { const th = document.createElement('th'); if (c) th.className = c; th.textContent = t; return th; }));
+    }
+  }
+  const cols = conColor ? [['Light', 'int'], ['Dark', 'int'], ['DarkDark', 'int'], ['Total', 'int']] : [['Cajas', 'int'], ['Total', 'int'], ['Pct', 'pct']];
   const fila = (label, vals, cls) => {
     const tr = document.createElement('tr'); if (cls) tr.className = cls;
     const tc = document.createElement('td'); tc.textContent = label; tr.appendChild(tc);
-    cols.forEach((c) => { const td = document.createElement('td'); td.className = 'n'; td.textContent = vals[c] ? FT.int(vals[c]) : '—'; tr.appendChild(td); });
+    cols.forEach(([c, f]) => { const td = document.createElement('td'); td.className = 'n'; td.textContent = vals[c] ? FT.fmtBy(f, vals[c]) : '—'; tr.appendChild(td); });
     el.appendChild(tr);
   };
   rows.forEach((r) => fila(r.Calibre, r));
-  if (rows.length > 1) fila('Total', Object.fromEntries(cols.map((c) => [c, d3.sum(rows, (r) => r[c])])), 'ft-grp');
+  if (rows.length > 1) fila('Total', Object.fromEntries(cols.map(([c]) => [c, d3.sum(rows, (r) => r[c])])), 'ft-grp');
 });
 dash.draw('tb-embalajes', (el) => FT.tbody(el, 'embalajes', [['Embalaje'], ['Cajas', 'int', 'n'], ['Kilos', 'int', 'n'], ['Pct', 'pct', 'n']]));
 dash.draw('tb-categorias', (el) => FT.tbody(el, 'categorias', [['Categoria'], ['Cajas', 'int', 'n'], ['Kilos', 'int', 'n'], ['Pct', 'pct', 'n']]));
